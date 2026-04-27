@@ -1,0 +1,25 @@
+# ── Insulin Delivery RL Agent — Phase 1 Dependencies ──
+
+# Core RL
+stable-baselines3[extra]>=2.1.0
+gymnasium>=0.29.1
+
+# Numerical / Scientific
+numpy>=1.25.0
+scipy>=1.11.0
+pandas>=2.0.3
+
+# Visualization / Logging
+matplotlib>=3.7.2
+tensorboard>=2.14.0
+
+# Configuration
+pyyaml>=6.0
+python-dotenv>=1.0.1
+requests>=2.31.0
+
+# Testing
+pytest>=7.4.0
+
+# SimGlucose dependencies (also needed)
+gym==0.9.4

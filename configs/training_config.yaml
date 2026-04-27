@@ -1,0 +1,117 @@
+# ──────────────────────────────────────────────────────────────
+# SAC Training Configuration — Phase 5 (Full Architecture)
+# ──────────────────────────────────────────────────────────────
+
+# ── SAC Hyperparameters ──
+sac:
+  learning_rate: 3.0e-4
+  buffer_size: 300000              # Phase 5: larger buffer for residual policy
+  batch_size: 256
+  gamma: 0.99
+  tau: 0.005
+  ent_coef: "auto"                 # auto-tuned entropy coefficient
+  target_entropy: "auto"
+  train_freq: 1                    # train every step
+  gradient_steps: 2                # Phase 5: slightly slower updates for residual
+  learning_starts: 1000            # fill replay buffer before training
+  policy_kwargs:
+    net_arch: [256, 256]           # two hidden layers
+
+# ── Environment Configuration ──
+environment:
+  action_mode: "residual_basal"    # Phase 3: RL outputs delta on MPC proposal
+  rl_delta_low: -1.5               # U/hr — asymmetric (over-dose corrected harder)
+  rl_delta_high: 2.0               # U/hr
+  # cgm_history_len / insulin_history_len removed in Phase 1 (replaced by EKF)
+  max_basal_rate: 5.0              # U/hr
+  max_bolus: 10.0                  # U (single bolus ceiling for RL action mode)
+  iob_ceiling: 20.0                # U
+  dia_hours: 4.0                   # Duration of Insulin Action
+  target_bg: 120.0                 # mg/dL
+  iob_threshold: 10.0              # IOB reward penalty threshold
+  episode_length_hours: 48.0       # 48-hour episodes
+  obs_dim: 28                      # Phase 4 observation dimension (22 + 6 disaster)
+
+  # ── EKF configuration (Phase 1) ──
+  ekf:
+    process_noise_scale: 1.0       # multiplier on Q; increase for faster adaptation
+    observation_noise_std: 15.0    # CGM sensor noise std (mg/dL)
+    warmup_steps: 6                # steps before EKF output is considered reliable
+
+  # ── Zone MPC configuration (Phase 2) ──
+  mpc:
+    horizon_steps: 24              # prediction horizon (2 h at 5-min sample time)
+    zone_low_bg: 80.0              # mg/dL — lower zone boundary (inside clinical TIR)
+    zone_high_bg: 140.0            # mg/dL — upper zone boundary
+    w_low: 4.0                     # hypo penalty weight (heavier than hyper)
+    w_high: 1.0                    # hyper penalty weight
+    smoothness_weight: 0.05        # λ_smooth on (u_{k+1} - u_k)²
+
+  # ── Disaster Memory configuration (Phase 4) ──
+  disaster_memory:
+    enabled: true                  # set to false to disable disaster features
+    dir: "checkpoints/disaster_memory"
+    max_events: 500                # per-patient event buffer cap
+
+# ── Training Settings ──
+training:
+  total_timesteps: 500000          # full training run
+  eval_freq: 10000                 # evaluate every N steps
+  n_eval_episodes: 5              # episodes per evaluation
+  save_freq: 50000                 # checkpoint every N steps
+  log_dir: "logs/tensorboard"
+  checkpoint_dir: "checkpoints"
+  model_name: "sac_insulin"
+
+# —— Phase 4 Settings ——
+phase4:
+  fine_tune_timesteps: 50000
+  evaluation_episodes: 3
+  report_dir: "reports/phase4"
+
+# ── Patient Configuration ──
+patients:
+  # Population training: cycle through all 30 patients
+  # Phase 5: patients are shuffled per episode (not cycled sequentially)
+  population:
+    - "adolescent#001"
+    - "adolescent#002"
+    - "adolescent#003"
+    - "adolescent#004"
+    - "adolescent#005"
+    - "adolescent#006"
+    - "adolescent#007"
+    - "adolescent#008"
+    - "adolescent#009"
+    - "adolescent#010"
+    - "adult#001"
+    - "adult#002"
+    - "adult#003"
+    - "adult#004"
+    - "adult#005"
+    - "adult#006"
+    - "adult#007"
+    - "adult#008"
+    - "adult#009"
+    - "adult#010"
+    - "child#001"
+    - "child#002"
+    - "child#003"
+    - "child#004"
+    - "child#005"
+    - "child#006"
+    - "child#007"
+    - "child#008"
+    - "child#009"
+    - "child#010"
+
+  # Default single patient for quick testing
+  default: "adolescent#001"
+
+# ── Evaluation Targets (clinical benchmarks) ──
+targets:
+  tir_min: 0.70                    # Time in Range (70-180) > 70%
+  tbr_max: 0.04                    # Time Below Range (< 70) < 4%
+  tbr_severe_max: 0.01             # Severe hypo (< 54) < 1%
+  tar_max: 0.25                    # Time Above Range (> 180) < 25%
+  cv_max: 0.36                     # Coefficient of Variation < 36%
